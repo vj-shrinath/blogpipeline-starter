@@ -12,27 +12,34 @@ const client = createClient({
 
 export const revalidate = 60
 
-// Dynamic SEO tags based on Sanity 'seo' group
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const post = await client.fetch(
-    `*[_type == "post" && slug.current == $slug][0]{ title, excerpt, seo }`,
-    { slug: params.slug }
-  )
-  if (!post) return {}
-  return {
-    title: post.seo?.metaTitle || post.title,
-    description: post.seo?.metaDescription || post.excerpt,
-    keywords: post.seo?.keywords || [],
-    openGraph: {
-      images: post.seo?.ogImage ? [{ url: post.seo.ogImage }] : []
+// Dynamic SEO tags based on Sanity 'seo' group (Next.js 15 async params)
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  try {
+    const { slug } = await params
+    if (!process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || process.env.NEXT_PUBLIC_SANITY_PROJECT_ID === 'demo') {
+      return {}
     }
+    const post = await client.fetch(
+      `*[_type == "post" && slug.current == $slug][0]{ title, excerpt, seo }`,
+      { slug }
+    )
+    if (!post) return {}
+    return {
+      title: post.seo?.metaTitle || post.title,
+      description: post.seo?.metaDescription || post.excerpt,
+      keywords: post.seo?.keywords || [],
+      openGraph: {
+        images: post.seo?.ogImage ? [{ url: post.seo.ogImage }] : []
+      }
+    }
+  } catch (err) {
+    return {}
   }
 }
 
 const portableTextComponents = {
   types: {
     image: ({ value }: any) => {
-      // Very basic image placeholder handling if no url resolver is present
       return <div className="my-8 bg-slate-100 p-8 text-center text-slate-400 rounded-xl">Image Placeholder</div>
     }
   },
@@ -48,15 +55,23 @@ const portableTextComponents = {
   }
 }
 
-export default async function ArticlePage({ params }: { params: { slug: string } }) {
-  const post = await client.fetch(
-    `*[_type == "post" && slug.current == $slug][0]{
-      title, excerpt, body, _createdAt,
-      "imageUrl": seo.ogImage.asset->url,
-      ai
-    }`,
-    { slug: params.slug }
-  )
+export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+  let post: any = null
+  try {
+    const { slug } = await params
+    if (process.env.NEXT_PUBLIC_SANITY_PROJECT_ID && process.env.NEXT_PUBLIC_SANITY_PROJECT_ID !== 'demo') {
+      post = await client.fetch(
+        `*[_type == "post" && slug.current == $slug][0]{
+          title, excerpt, body, _createdAt,
+          "imageUrl": seo.ogImage.asset->url,
+          ai
+        }`,
+        { slug }
+      )
+    }
+  } catch (err) {
+    console.warn("Article fetch error:", err)
+  }
 
   if (!post) {
     notFound()
