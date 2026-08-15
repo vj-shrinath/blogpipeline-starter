@@ -3,10 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "prebuild": "node -e \"try { require('fs').rmSync('.next', { recursive: true, force: true }); } catch(e){}\"",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
+  },
+  "overrides": {
+    "framer-motion": "11.11.17"
   },
   "dependencies": {
     "@portabletext/react": "^3.1.0",
